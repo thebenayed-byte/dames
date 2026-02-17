@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jeu de Dames en Ligne</title>
+<style>
+    body {
+        background-color: #121212;
+        color: #fff;
+        font-family: Arial, sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 100vh;
+        margin: 0;
+    }
+    h1 {
+        margin-bottom: 20px;
+    }
+    #board {
+        display: grid;
+        grid-template-columns: repeat(8, 50px);
+        grid-template-rows: repeat(8, 50px);
+        gap: 0;
+        border: 2px solid #fff;
+    }
+    .cell {
+        width: 50px;
+        height: 50px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .black { background-color: #444; }
+    .white { background-color: #eee; }
+    .piece {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .red { background-color: red; }
+    .red.king { border: 2px solid gold; }
+    .black-piece { background-color: black; }
+    .black-piece.king { border: 2px solid gold; }
+</style>
+</head>
+<body>
+<h1>Jeu de Dames en Ligne</h1>
+<div id="board"></div>
+<script>
+const board = document.getElementById('board');
+let selected = null;
+let turn = 'red'; // red commence
+
+// Création du plateau
+function createBoard() {
+    board.innerHTML = '';
+    for (let y = 0; y < 8; y++) {
+        for (let x = 0; x < 8; x++) {
+            const cell = document.createElement('div');
+            cell.classList.add('cell');
+            if ((x + y) % 2 === 0) cell.classList.add('white');
+            else cell.classList.add('black');
+            cell.dataset.x = x;
+            cell.dataset.y = y;
+            cell.addEventListener('click', () => handleClick(cell));
+            board.appendChild(cell);
+        }
+    }
+}
+
+// Initialisation des pions
+function setupPieces() {
+    const cells = document.querySelectorAll('.cell');
+    cells.forEach(cell => {
+        const x = parseInt(cell.dataset.x);
+        const y = parseInt(cell.dataset.y);
+        if ((x + y) % 2 !== 0) {
+            if (y < 3) addPiece(cell, 'black-piece');
+            else if (y > 4) addPiece(cell, 'red');
+        }
+    });
+}
+
+function addPiece(cell, color) {
+    const piece = document.createElement('div');
+    piece.classList.add('piece', color);
+    cell.appendChild(piece);
+}
+
+function handleClick(cell) {
+    if (selected) {
+        movePiece(selected, cell);
+        selected = null;
+    } else if (cell.firstChild && cell.firstChild.classList.contains(turn)) {
+        selected = cell;
+    }
+}
+
+function movePiece(fromCell, toCell) {
+    const piece = fromCell.firstChild;
+    const x1 = parseInt(fromCell.dataset.x);
+    const y1 = parseInt(fromCell.dataset.y);
+    const x2 = parseInt(toCell.dataset.x);
+    const y2 = parseInt(toCell.dataset.y);
+
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+
+    // Mouvement simple
+    if (Math.abs(dx) === 1 && ((turn === 'red' && dy === -1) || (turn === 'black-piece' && dy === 1))) {
+        if (!toCell.firstChild) {
+            toCell.appendChild(piece);
+            changeTurn();
+        }
+    }
+
+    // Capture
+    else if (Math.abs(dx) === 2 && Math.abs(dy) === 2) {
+        const midX = x1 + dx / 2;
+        const midY = y1 + dy / 2;
+        const midCell = document.querySelector(`.cell[data-x='${midX}'][data-y='${midY}']`);
+        if (midCell.firstChild && !toCell.firstChild &&
+            midCell.firstChild.classList.contains(turn === 'red' ? 'black-piece' : 'red')) {
+            midCell.removeChild(midCell.firstChild);
+            toCell.appendChild(piece);
+            changeTurn();
+        }
+    }
+
+    // Promotion en dame
+    if ((turn === 'red' && y2 === 0) || (turn === 'black-piece' && y2 === 7)) {
+        piece.classList.add('king');
+    }
+}
+
+function changeTurn() {
+    turn = turn === 'red' ? 'black-piece' : 'red';
+}
+
+createBoard();
+setupPieces();
+</script>
+</body>
+</html>

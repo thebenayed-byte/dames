@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jeu de Dames Multijoueur</title>
+<script src="/socket.io/socket.io.js"></script>
+<style>
+body { background:#121212; color:#fff; font-family:Arial; display:flex; flex-direction:column; align-items:center; margin:0; }
+h1 { margin:20px; text-align:center; }
+#board { display:grid; grid-template-columns:repeat(8,50px); grid-template-rows:repeat(8,50px); }
+.cell { width:50px; height:50px; display:flex; align-items:center; justify-content:center; }
+.black { background:#444; }
+.white { background:#eee; }
+.piece { width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; cursor:pointer; transition:0.1s; }
+.red { background:red; }
+.black-piece { background:black; }
+.king { border:2px solid gold; }
+#status { margin:10px; font-weight:bold; }
+input, button { padding:8px; margin:5px; font-size:16px; }
+</style>
+</head>
+<body>
+<h1>Jeu de Dames Multijoueur</h1>
+<div>
+    <input type="text" id="room" placeholder="ID de la room" />
+    <button id="joinBtn">Rejoindre</button>
+</div>
+<div id="status"></div>
+<div id="board"></div>
+
+<script>
+const socket = io();
+let boardData = [];
+let turn = 'red';
+let selected = null;
+let roomId = '';
+let winner = null;
+let playerColor = null;
+
+const board = document.getElementById('board');
+const status = document.getElementById('status');
+
+document.getElementById('joinBtn').onclick = () => {
+    roomId = document.getElementById('room').value.trim();
+    if (!roomId) { alert('Entrez un ID de room'); return; }
+    socket.emit('joinRoom', roomId);
+};
+
+// Réception de l'état du plateau
+socket.on('updateBoard', (board, currentTurn, assignedColor, gameWinner) => {
+    boardData = board;
+    turn = currentTurn;
+    winner = gameWinner;
+    if (assignedColor) playerColor = assignedColor;
+    renderBoard();
+    if (winner) status.innerText = `Le gagnant est : ${winner}`;
+    else status.innerText = `Tour de : ${turn} | Vous êtes : ${playerColor}`;
+});
+
+// Notification quand un joueur rejoint
+socket.on('playerJoined', (color) => {
+    const oldStatus = status.innerText;
+    status.innerText = `Un joueur (${color}) vient de rejoindre la room !`;
+    setTimeout(() => { status.innerText = oldStatus; }, 3000);
+});
+
+function renderBoard() {
+    board.innerHTML = '';
+    for (let y = 0; y < 8; y++) {
+        for (let x = 0; x < 8; x++) {
+            const cell = document.createElement('div');
+            cell.classList.add('cell');
+            (x + y) % 2 === 0 ? cell.classList.add('white') : cell.classList.add('black');
+
+            const piece = boardData[y][x];
+            if (piece) {
+                const div = document.createElement('div');
+                div.classList.add('piece');
+                if (piece.startsWith('red')) div.classList.add('red');
+                else div.classList.add('black-piece');
+                if (piece.includes('king')) div.classList.add('king');
+                cell.appendChild(div);
+            }
+
+            cell.addEventListener('click', () => handleClick(x, y));
+            board.appendChild(cell);
+        }
+    }
+}
+
+function handleClick(x, y) {
+    if (winner) return;
+    if (!playerColor) return;
+
+    const piece = boardData[y][x];
+    if (piece && !piece.startsWith(playerColor)) return; // bloque les pions adverses
+
+    if (selected) {
+        socket.emit('move', { roomId, from: selected, to: [x, y] });
+        selected = null;
+    } else if (piece && piece.startsWith(playerColor)) {
+        selected = [x, y];
+    }
+}
+</script>
+</body>
+</html>
